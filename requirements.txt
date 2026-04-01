@@ -1,0 +1,49 @@
+# ── Embeddings (runs locally on CPU or GPU, no API key) ──────────────────────
+sentence-transformers>=2.7.0
+torch>=2.0.0                   # CPU-only: pip install torch --index-url https://download.pytorch.org/whl/cpu
+
+# ── Vector store: Qdrant self-hosted (Docker image: qdrant/qdrant) ────────────
+qdrant-client>=1.9.0           # Python client for self-hosted Qdrant
+
+# ── Full-text BM25: Quickwit self-hosted (Docker image: quickwit/quickwit) ────
+# Quickwit exposes a REST API; we use httpx to call it
+httpx>=0.27.0
+aiohttp>=3.9.0
+
+# ── LLM: Ollama self-hosted (optional) or Anthropic (optional) ───────────────
+# Ollama: docker run ollama/ollama — exposes OpenAI-compatible /v1/chat/completions
+# We use the openai client to talk to Ollama (same API shape, different base_url)
+openai>=1.30.0                 # used for Ollama AND OpenAI — configurable
+
+# Anthropic optional — only if you want Claude as the generator
+anthropic>=0.25.0
+
+# ── Database (SQL source — no duplication into search indexes) ─────────────────
+asyncpg>=0.29.0                # PostgreSQL async driver
+aiosqlite>=0.20.0              # SQLite async driver (dev/testing)
+sqlalchemy[asyncio]>=2.0.0
+
+# ── Document loaders ──────────────────────────────────────────────────────────
+pypdf>=4.0.0
+beautifulsoup4>=4.12.0
+
+# ── Async runtime ─────────────────────────────────────────────────────────────
+tenacity>=8.2.0
+pydantic>=2.0.0
+python-dotenv>=1.0.0
+
+# ── API server ────────────────────────────────────────────────────────────────
+fastapi>=0.111.0
+uvicorn[standard]>=0.30.0
+python-multipart>=0.0.9
+
+# ── CDC ingestion (optional — Redpanda/Kafka compatible) ──────────────────────
+aiokafka>=0.10.0
+
+# ── CLI ───────────────────────────────────────────────────────────────────────
+rich>=13.7.0
+click>=8.1.0
+
+# ── Testing (no external services required) ───────────────────────────────────
+pytest>=8.0.0
+pytest-asyncio>=0.23.0

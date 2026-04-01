@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.backends.legacy:build"
+
+[project]
+name = "hybrid-search"
+version = "2.0.0"
+description = "Self-hosted hybrid search: Qdrant + Quickwit + Ollama, zero external API accounts"
+requires-python = ">=3.11"
+
+[project.scripts]
+hybrid-search = "hybrid_search.cli:cli"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["hybrid_search*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"

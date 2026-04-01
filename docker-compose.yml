@@ -1,0 +1,140 @@
+version: "3.9"
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Self-hosted hybrid search stack — no external services or API keys required.
+# Start everything:  docker compose up -d
+# Stop everything:   docker compose down
+# ═══════════════════════════════════════════════════════════════════════════════
+
+services:
+
+  # ── Qdrant: self-hosted vector database ─────────────────────────────────────
+  # Apache 2.0 license. Persistent storage via Docker volume.
+  # UI available at http://localhost:6333/dashboard
+  qdrant:
+    image: qdrant/qdrant:v1.9.2
+    container_name: qdrant
+    ports:
+      - "6333:6333"   # HTTP REST + gRPC
+      - "6334:6334"   # gRPC (optional)
+    volumes:
+      - qdrant_data:/qdrant/storage
+    environment:
+      QDRANT__SERVICE__GRPC_PORT: 6334
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:6333/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Quickwit: self-hosted BM25 full-text search ──────────────────────────────
+  # Apache 2.0 license. Sub-second search at billions of docs.
+  # UI available at http://localhost:7280/ui
+  quickwit:
+    image: quickwit/quickwit:0.8.1
+    container_name: quickwit
+    ports:
+      - "7280:7280"   # HTTP REST API
+    volumes:
+      - quickwit_data:/quickwit/qwdata
+    command: ["run"]
+    environment:
+      QW_ENABLE_OTLP_ENDPOINT: "false"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:7280/health/livez"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # ── Ollama: self-hosted LLM (Llama 3, Mistral, Qwen, Gemma, etc.) ────────────
+  # MIT license. Pulls model weights on first run (~4-8GB per model).
+  # OpenAI-compatible API at http://localhost:11434/v1
+  # To use GPU: add `deploy: resources: reservations: devices: [{capabilities: [gpu]}]`
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:11434/api/tags"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+    # Uncomment for GPU (NVIDIA):
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+
+  # ── Redpanda: self-hosted Kafka-compatible message broker (for CDC) ───────────
+  # Business Source License (BSL) — free for self-hosting, not for resale as SaaS.
+  # Kafka-compatible: works with Debezium and any Kafka client.
+  # Only needed if you want real-time DB CDC. Comment out if not needed.
+  redpanda:
+    image: redpandadata/redpanda:v23.3.11
+    container_name: redpanda
+    ports:
+      - "9092:9092"   # Kafka protocol
+      - "9644:9644"   # Admin API
+    volumes:
+      - redpanda_data:/var/lib/redpanda/data
+    command:
+      - redpanda
+      - start
+      - --overprovisioned
+      - --smp 1
+      - --memory 512M
+      - --reserve-memory 0M
+      - --node-id 0
+      - --check=false
+      - --kafka-addr INSIDE://0.0.0.0:9093,OUTSIDE://0.0.0.0:9092
+      - --advertise-kafka-addr INSIDE://redpanda:9093,OUTSIDE://localhost:9092
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "rpk", "cluster", "health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # ── Search API: the hybrid search application ─────────────────────────────────
+  search-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: search-api
+    ports:
+      - "8000:8000"
+    env_file: .env
+    environment:
+      QDRANT_URL:    http://qdrant:6333
+      QUICKWIT_URL:  http://quickwit:7280
+      OLLAMA_BASE_URL: http://ollama:11434
+      KAFKA_BOOTSTRAP: redpanda:9093
+    volumes:
+      - ./data:/app/data:ro
+      - ./data/sample_db:/app/data/sample_db
+      - index_registry:/app/.index_registry
+    depends_on:
+      qdrant:   { condition: service_healthy }
+      quickwit: { condition: service_healthy }
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  qdrant_data:
+  quickwit_data:
+  ollama_data:
+  redpanda_data:
+  index_registry:
