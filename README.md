@@ -1,6 +1,6 @@
 # Self-Hosted Hybrid Search
 
-Production-grade RAG search system. **Zero external API accounts or billing required.**
+Production-grade RAG search system, which support search from structured data (sql database) and unstructured data(documents). **Zero external API accounts or billing required.**
 Everything runs on your own infrastructure.
 
 ## What's inside
